@@ -1,0 +1,20 @@
+### 1. Saare contacts dekhein (GET)
+GET http://localhost:3001/api/persons
+
+### 2. Info page dekhein (GET)
+GET http://localhost:3001/info
+
+### 3. Ek contact ID se dekhein (GET)
+GET http://localhost:3001/api/persons/1
+
+### 4. Naya contact add karein (POST)
+POST http://localhost:3001/api/persons
+Content-Type: application/json
+
+{
+  "name": "Daniyal",
+  "number": "0311-2227775"
+}
+
+### 5. Contact delete karein (DELETE)
+DELETE http://localhost:3001/api/persons/2
