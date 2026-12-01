@@ -64,12 +64,16 @@ const App = () => {
             setNewNumber('')
             notify(`Updated ${returnedPerson.name}'s number`)
           })
-          .catch(() => {
-            notify(
-              `Information of ${existingPerson.name} has already been removed from server`,
-              'error'
-            )
-            setPersons(persons.filter(person => person.id !== existingPerson.id))
+          .catch(error => {
+            if (error.response && error.response.data && error.response.data.error) {
+              notify(error.response.data.error, 'error')
+            } else {
+              notify(
+                `Information of ${existingPerson.name} has already been removed from server`,
+                'error'
+              )
+              setPersons(persons.filter(person => person.id !== existingPerson.id))
+            }
           })
       }
       return
@@ -87,6 +91,10 @@ const App = () => {
         setNewName('')
         setNewNumber('')
         notify(`Added ${returnedPerson.name}`)
+      })
+      .catch(error => {
+        const message = error.response?.data?.error || 'Failed to add contact'
+        notify(message, 'error')
       })
   }
 
