@@ -1,0 +1,12 @@
+POST http://localhost:3003/api/blogs
+Content-Type: application/json
+
+{
+  "title": "Clean Architecture in Node.js",
+  "author": "Robert C. Martin",
+  "url": "https://blog.cleancoder.com",
+  "likes": 15
+}
+
+###
+GET http://localhost:3003/api/blogs
