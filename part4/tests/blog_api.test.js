@@ -1,136 +1,190 @@
-const { test, after, beforeEach } = require('node:test')
+const { test, after, beforeEach, describe } = require('node:test')
 const assert = require('node:assert')
+const bcrypt = require('bcrypt')
+const jwt = require('jsonwebtoken')
 const mongoose = require('mongoose')
 const supertest = require('supertest')
 const app = require('../app')
 const Blog = require('../models/blog')
+const User = require('../models/user')
 const helper = require('./test_helper')
 
 const api = supertest(app)
 
-beforeEach(async () => {
-  await Blog.deleteMany({})
-  let blogObject = new Blog(helper.initialBlogs[0])
-  await blogObject.save()
-  blogObject = new Blog(helper.initialBlogs[1])
-  await blogObject.save()
-})
+let token
 
-test('blogs are returned as json', async () => {
-  await api
-    .get('/api/blogs')
-    .expect(200)
-    .expect('Content-Type', /application\/json/)
-})
+describe('when there is initially some blogs saved', () => {
+  beforeEach(async () => {
+    await Blog.deleteMany({})
+    await User.deleteMany({})
 
-test('all blogs are returned', async () => {
-  const response = await api.get('/api/blogs')
+    const passwordHash = await bcrypt.hash('sekret', 10)
+    const user = new User({
+      username: 'root',
+      name: 'Superuser',
+      passwordHash,
+    })
+    const savedUser = await user.save()
 
-  assert.strictEqual(response.body.length, helper.initialBlogs.length)
-})
+    const userForToken = {
+      username: savedUser.username,
+      id: savedUser._id,
+    }
+    token = jwt.sign(userForToken, process.env.SECRET)
 
-test('unique identifier property of the blog posts is named id', async () => {
-  const response = await api.get('/api/blogs')
+    const blogObjects = helper.initialBlogs.map(
+      (blog) => new Blog({ ...blog, user: savedUser._id })
+    )
+    const promiseArray = blogObjects.map((blog) => blog.save())
+    await Promise.all(promiseArray)
+  })
 
-  const firstBlog = response.body[0]
-  assert.ok(firstBlog.id)
-  assert.strictEqual(firstBlog._id, undefined)
-})
+  test('blogs are returned as json', async () => {
+    await api
+      .get('/api/blogs')
+      .expect(200)
+      .expect('Content-Type', /application\/json/)
+  })
 
-test('a valid blog can be added', async () => {
-  const newBlog = {
-    title: 'async/await simplifies making async calls',
-    author: 'Full Stack Open',
-    url: 'https://fullstackopen.com/',
-    likes: 10,
-  }
+  test('all blogs are returned', async () => {
+    const response = await api.get('/api/blogs')
 
-  await api
-    .post('/api/blogs')
-    .send(newBlog)
-    .expect(201)
-    .expect('Content-Type', /application\/json/)
+    assert.strictEqual(response.body.length, helper.initialBlogs.length)
+  })
 
-  const blogsAtEnd = await helper.blogsInDb()
-  assert.strictEqual(blogsAtEnd.length, helper.initialBlogs.length + 1)
+  test('unique identifier property of the blog posts is named id', async () => {
+    const response = await api.get('/api/blogs')
 
-  const titles = blogsAtEnd.map((b) => b.title)
-  assert(titles.includes('async/await simplifies making async calls'))
-})
+    response.body.forEach((blog) => {
+      assert.ok(blog.id)
+      assert.strictEqual(blog._id, undefined)
+    })
+  })
 
-test('if likes property is missing, it defaults to 0', async () => {
-  const newBlog = {
-    title: 'Blog without likes',
-    author: 'Daniyal',
-    url: 'https://example.com/',
-  }
+  describe('addition of a new blog', () => {
+    test('succeeds with valid data and token', async () => {
+      const newBlog = {
+        title: 'Async/Await simplifies asynchronous calls',
+        author: 'Daniyal',
+        url: 'https://fullstackopen.com/en/part4',
+        likes: 10,
+      }
 
-  const response = await api
-    .post('/api/blogs')
-    .send(newBlog)
-    .expect(201)
-    .expect('Content-Type', /application\/json/)
+      await api
+        .post('/api/blogs')
+        .set('Authorization', `Bearer ${token}`)
+        .send(newBlog)
+        .expect(201)
+        .expect('Content-Type', /application\/json/)
 
-  assert.strictEqual(response.body.likes, 0)
-})
+      const blogsAtEnd = await helper.blogsInDb()
+      assert.strictEqual(blogsAtEnd.length, helper.initialBlogs.length + 1)
 
-test('blog without title or url is not added', async () => {
-  const blogWithoutTitle = {
-    author: 'Daniyal',
-    url: 'https://example.com/',
-    likes: 5,
-  }
+      const titles = blogsAtEnd.map((b) => b.title)
+      assert(titles.includes('Async/Await simplifies asynchronous calls'))
+    })
 
-  await api
-    .post('/api/blogs')
-    .send(blogWithoutTitle)
-    .expect(400)
+    test('fails with status code 401 if token is not provided', async () => {
+      const newBlog = {
+        title: 'Unauthorized Blog Attempt',
+        author: 'Hacker',
+        url: 'https://example.com/',
+        likes: 5,
+      }
 
-  const blogWithoutUrl = {
-    title: 'Missing URL blog',
-    author: 'Daniyal',
-    likes: 5,
-  }
+      await api
+        .post('/api/blogs')
+        .send(newBlog)
+        .expect(401)
 
-  await api
-    .post('/api/blogs')
-    .send(blogWithoutUrl)
-    .expect(400)
+      const blogsAtEnd = await helper.blogsInDb()
+      assert.strictEqual(blogsAtEnd.length, helper.initialBlogs.length)
+    })
 
-  const blogsAtEnd = await helper.blogsInDb()
-  assert.strictEqual(blogsAtEnd.length, helper.initialBlogs.length)
-})
+    test('if likes property is missing, it defaults to 0', async () => {
+      const newBlog = {
+        title: 'Blog without likes field',
+        author: 'Daniyal',
+        url: 'https://fullstackopen.com/',
+      }
 
-test('a blog can be deleted', async () => {
-  const blogsAtStart = await helper.blogsInDb()
-  const blogToDelete = blogsAtStart[0]
+      const response = await api
+        .post('/api/blogs')
+        .set('Authorization', `Bearer ${token}`)
+        .send(newBlog)
+        .expect(201)
+        .expect('Content-Type', /application\/json/)
 
-  await api
-    .delete(`/api/blogs/${blogToDelete.id}`)
-    .expect(204)
+      assert.strictEqual(response.body.likes, 0)
+    })
 
-  const blogsAtEnd = await helper.blogsInDb()
-  assert.strictEqual(blogsAtEnd.length, helper.initialBlogs.length - 1)
+    test('fails with status code 400 if title or url is missing', async () => {
+      const blogWithoutTitle = {
+        author: 'Daniyal',
+        url: 'https://fullstackopen.com/',
+        likes: 3,
+      }
 
-  const titles = blogsAtEnd.map((b) => b.title)
-  assert(!titles.includes(blogToDelete.title))
-})
+      await api
+        .post('/api/blogs')
+        .set('Authorization', `Bearer ${token}`)
+        .send(blogWithoutTitle)
+        .expect(400)
 
-test('a blog\'s likes can be updated', async () => {
-  const blogsAtStart = await helper.blogsInDb()
-  const blogToUpdate = blogsAtStart[0]
+      const blogWithoutUrl = {
+        title: 'Missing URL Blog',
+        author: 'Daniyal',
+        likes: 3,
+      }
 
-  const updatedData = {
-    likes: blogToUpdate.likes + 10,
-  }
+      await api
+        .post('/api/blogs')
+        .set('Authorization', `Bearer ${token}`)
+        .send(blogWithoutUrl)
+        .expect(400)
 
-  const response = await api
-    .put(`/api/blogs/${blogToUpdate.id}`)
-    .send(updatedData)
-    .expect(200)
-    .expect('Content-Type', /application\/json/)
+      const blogsAtEnd = await helper.blogsInDb()
+      assert.strictEqual(blogsAtEnd.length, helper.initialBlogs.length)
+    })
+  })
 
-  assert.strictEqual(response.body.likes, blogToUpdate.likes + 10)
+  describe('deletion of a blog', () => {
+    test('succeeds with status code 204 if id and token are valid', async () => {
+      const blogsAtStart = await helper.blogsInDb()
+      const blogToDelete = blogsAtStart[0]
+
+      await api
+        .delete(`/api/blogs/${blogToDelete.id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(204)
+
+      const blogsAtEnd = await helper.blogsInDb()
+      assert.strictEqual(blogsAtEnd.length, helper.initialBlogs.length - 1)
+
+      const titles = blogsAtEnd.map((b) => b.title)
+      assert(!titles.includes(blogToDelete.title))
+    })
+  })
+
+  describe('updating a blog', () => {
+    test('succeeds in updating the likes of a blog', async () => {
+      const blogsAtStart = await helper.blogsInDb()
+      const blogToUpdate = blogsAtStart[0]
+
+      const updatedData = {
+        ...blogToUpdate,
+        likes: blogToUpdate.likes + 1,
+      }
+
+      const response = await api
+        .put(`/api/blogs/${blogToUpdate.id}`)
+        .send(updatedData)
+        .expect(200)
+        .expect('Content-Type', /application\/json/)
+
+      assert.strictEqual(response.body.likes, blogToUpdate.likes + 1)
+    })
+  })
 })
 
 after(async () => {

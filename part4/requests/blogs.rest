@@ -1,12 +1,18 @@
+### 1. Naya blog add karna
 POST http://localhost:3003/api/blogs
 Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6ImRhbml5YWwiLCJpZCI6IjZiMTE2YmQ0YmYxYTE2YjA2N2YzMDcyYSIsImlhdCI6MTc5NjMxMDQ0M30.w9A0OKB42Of_XvCMYcH4MiJLgEO6gn2hQ6NoZ2NhlR8
 
 {
-  "title": "Clean Architecture in Node.js",
-  "author": "Robert C. Martin",
-  "url": "https://blog.cleancoder.com",
-  "likes": 15
+  "title": "Authenticated Blog Post",
+  "author": "Daniyal",
+  "url": "https://fullstackopen.com/",
+  "likes": 12
 }
 
-###
-GET http://localhost:3003/api/blogs
+### 2. Bina token ke delete karne ki koshish (401 aana chahiye)
+DELETE http://localhost:3003/api/blogs/6b11825f79fd9ea5dac89a24
+
+### 3. Creator ke token ke saath delete karna (204 aana chahiye)
+DELETE http://localhost:3003/api/blogs/6b11825f79fd9ea5dac89a24
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6ImRhbml5YWwiLCJpZCI6IjZiMTE2YmQ0YmYxYTE2YjA2N2YzMDcyYSIsImlhdCI6MTc5NjMxMDQ0M30.w9A0OKB42Of_XvCMYcH4MiJLgEO6gn2hQ6NoZ2NhlR8

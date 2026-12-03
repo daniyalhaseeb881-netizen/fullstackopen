@@ -1,0 +1,11 @@
+POST http://localhost:3003/api/users
+Content-Type: application/json
+
+{
+  "username": "daniyal",
+  "name": "Muhammad Daniyal Haseeb",
+  "password": "mysecretpassword"
+}
+
+###
+GET http://localhost:3003/api/users
