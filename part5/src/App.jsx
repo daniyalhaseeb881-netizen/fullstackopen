@@ -1,19 +1,27 @@
-import { useState, useEffect, useRef } from 'react'
-import Blog from './components/Blog'
+import { useState, useEffect } from 'react'
+import {
+  Routes,
+  Route,
+  Link,
+  Navigate,
+  useNavigate,
+  useMatch,
+} from 'react-router-dom'
+import { Container, AppBar, Toolbar, Button, Typography } from '@mui/material'
 import Notification from './components/Notification'
-import Togglable from './components/Togglable'
+import BlogList from './components/BlogList'
+import Blog from './components/Blog'
 import BlogForm from './components/BlogForm'
+import LoginForm from './components/LoginForm'
 import blogService from './services/blogs'
 import loginService from './services/login'
 
 const App = () => {
   const [blogs, setBlogs] = useState([])
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
   const [user, setUser] = useState(null)
   const [notification, setNotification] = useState(null)
 
-  const blogFormRef = useRef()
+  const navigate = useNavigate()
 
   useEffect(() => {
     blogService.getAll().then((blogs) => setBlogs(blogs))
@@ -35,19 +43,17 @@ const App = () => {
     }, 5000)
   }
 
-  const handleLogin = async (event) => {
-    event.preventDefault()
+  const handleLogin = async (credentials) => {
     try {
-      const user = await loginService.login({
-        username,
-        password,
-      })
+      const loggedInUser = await loginService.login(credentials)
 
-      window.localStorage.setItem('loggedBlogappUser', JSON.stringify(user))
-      blogService.setToken(user.token)
-      setUser(user)
-      setUsername('')
-      setPassword('')
+      window.localStorage.setItem(
+        'loggedBlogappUser',
+        JSON.stringify(loggedInUser)
+      )
+      blogService.setToken(loggedInUser.token)
+      setUser(loggedInUser)
+      navigate('/')
     } catch {
       notifyWith('wrong username or password', 'error')
     }
@@ -56,6 +62,7 @@ const App = () => {
   const handleLogout = () => {
     window.localStorage.removeItem('loggedBlogappUser')
     setUser(null)
+    navigate('/')
   }
 
   const addBlog = async (blogObject) => {
@@ -66,11 +73,11 @@ const App = () => {
         user: returnedBlog.user?.name ? returnedBlog.user : user,
       }
 
-      blogFormRef.current.toggleVisibility()
       setBlogs(blogs.concat(blogWithUser))
       notifyWith(
         `a new blog ${returnedBlog.title} by ${returnedBlog.author} added`
       )
+      navigate('/')
     } catch {
       notifyWith('failed to add blog: title and url are required', 'error')
     }
@@ -100,70 +107,91 @@ const App = () => {
       notifyWith(
         `removed blog ${blogToRemove.title} by ${blogToRemove.author}`
       )
+      navigate('/')
     } catch {
       notifyWith('failed to delete blog', 'error')
     }
   }
 
-  if (user === null) {
-    return (
-      <div>
-        <h2>Log in to application</h2>
-        <Notification notification={notification} />
-        <form onSubmit={handleLogin}>
-          <div>
-            <label>
-              username
-              <input
-                type="text"
-                value={username}
-                name="Username"
-                onChange={({ target }) => setUsername(target.value)}
-              />
-            </label>
-          </div>
-          <div>
-            <label>
-              password
-              <input
-                type="password"
-                value={password}
-                name="Password"
-                onChange={({ target }) => setPassword(target.value)}
-              />
-            </label>
-          </div>
-          <button type="submit">login</button>
-        </form>
-      </div>
-    )
-  }
+  const match = useMatch('/blogs/:id')
+  const matchedBlog = match
+    ? blogs.find((blog) => blog.id === match.params.id)
+    : null
+
+  const navHover = { '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' } }
 
   return (
-    <div>
-      <h2>blogs</h2>
+    <Container>
+      <AppBar position="static">
+        <Toolbar>
+          <Button color="inherit" component={Link} to="/" sx={navHover}>
+            blogs
+          </Button>
+          {user ? (
+            <>
+              <Button
+                color="inherit"
+                component={Link}
+                to="/create"
+                sx={navHover}
+              >
+                create new
+              </Button>
+              <Typography variant="body1" sx={{ ml: 'auto', mr: 2 }}>
+                {user.name} logged in
+              </Typography>
+              <Button
+                color="inherit"
+                variant="outlined"
+                onClick={handleLogout}
+              >
+                logout
+              </Button>
+            </>
+          ) : (
+            <Button
+              color="inherit"
+              component={Link}
+              to="/login"
+              sx={{ ml: 'auto', ...navHover }}
+            >
+              login
+            </Button>
+          )}
+        </Toolbar>
+      </AppBar>
+
       <Notification notification={notification} />
-      <p>
-        {user.name} logged in{' '}
-        <button onClick={handleLogout}>logout</button>
-      </p>
 
-      <Togglable buttonLabel="create new blog" ref={blogFormRef}>
-        <BlogForm createBlog={addBlog} />
-      </Togglable>
-
-      {[...blogs]
-        .sort((a, b) => b.likes - a.likes)
-        .map((blog) => (
-          <Blog
-            key={blog.id}
-            blog={blog}
-            updateBlog={updateBlog}
-            deleteBlog={deleteBlog}
-            currentUser={user}
-          />
-        ))}
-    </div>
+      <Routes>
+        <Route path="/" element={<BlogList blogs={blogs} />} />
+        <Route
+          path="/create"
+          element={
+            user ? (
+              <BlogForm createBlog={addBlog} />
+            ) : (
+              <Navigate replace to="/login" />
+            )
+          }
+        />
+        <Route
+          path="/blogs/:id"
+          element={
+            <Blog
+              blog={matchedBlog}
+              updateBlog={updateBlog}
+              deleteBlog={deleteBlog}
+              currentUser={user}
+            />
+          }
+        />
+        <Route
+          path="/login"
+          element={<LoginForm handleLogin={handleLogin} />}
+        />
+      </Routes>
+    </Container>
   )
 }
 

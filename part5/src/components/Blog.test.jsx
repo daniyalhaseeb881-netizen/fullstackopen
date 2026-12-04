@@ -1,61 +1,81 @@
+import { describe, test, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { test, expect, vi } from 'vitest'
 import Blog from './Blog'
 
-const sampleBlog = {
-  id: '12345',
-  title: 'Testing React components with Vitest',
-  author: 'Muhammad Daniyal Haseeb',
-  url: 'https://fullstackopen.com/en/part5',
-  likes: 10,
-  user: {
-    username: 'daniyal',
-    name: 'Muhammad Daniyal Haseeb',
-  },
-}
+describe('<Blog />', () => {
+  const blog = {
+    id: '12345',
+    title: 'Testing React components with Vitest',
+    author: 'Muhammad Daniyal Haseeb',
+    url: 'https://vitest.dev',
+    likes: 5,
+    user: {
+      id: 'user1',
+      username: 'daniyal',
+      name: 'Muhammad Daniyal Haseeb',
+    },
+  }
 
-test('5.13: renders title and author, but does not render url or likes by default', () => {
-  render(<Blog blog={sampleBlog} />)
+  test('displays blog info and likes to unauthenticated users without buttons', () => {
+    render(<Blog blog={blog} currentUser={null} />)
 
-  const titleAndAuthor = screen.getByText(
-    'Testing React components with Vitest Muhammad Daniyal Haseeb'
-  )
-  expect(titleAndAuthor).toBeDefined()
+    expect(
+      screen.getByText(
+        'Testing React components with Vitest Muhammad Daniyal Haseeb'
+      )
+    ).toBeDefined()
+    expect(screen.getByText('https://vitest.dev')).toBeDefined()
+    expect(screen.getByText('likes 5')).toBeDefined()
 
-  const urlElement = screen.queryByText('https://fullstackopen.com/en/part5')
-  expect(urlElement).toBeNull()
+    expect(screen.queryByRole('button', { name: 'like' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'remove' })).toBeNull()
+  })
 
-  const likesElement = screen.queryByText('likes 10', { exact: false })
-  expect(likesElement).toBeNull()
-})
+  test('shows only like button to authenticated user who is not the creator', () => {
+    const otherUser = {
+      username: 'otheruser',
+      name: 'Other User',
+    }
 
-test('5.14: renders url and likes when the view button is clicked', async () => {
-  render(<Blog blog={sampleBlog} />)
+    render(<Blog blog={blog} currentUser={otherUser} />)
 
-  const user = userEvent.setup()
-  const viewButton = screen.getByText('view')
-  await user.click(viewButton)
+    expect(screen.getByRole('button', { name: 'like' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'remove' })).toBeNull()
+  })
 
-  const urlElement = screen.getByText('https://fullstackopen.com/en/part5')
-  expect(urlElement).toBeDefined()
+  test('shows both like and remove buttons to the blog creator', () => {
+    const creatorUser = {
+      username: 'daniyal',
+      name: 'Muhammad Daniyal Haseeb',
+    }
 
-  const likesElement = screen.getByText('likes 10', { exact: false })
-  expect(likesElement).toBeDefined()
-})
+    render(<Blog blog={blog} currentUser={creatorUser} />)
 
-test('5.15: calls the like event handler twice when like button is clicked twice', async () => {
-  const mockUpdateBlog = vi.fn()
+    expect(screen.getByRole('button', { name: 'like' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'remove' })).toBeDefined()
+  })
 
-  render(<Blog blog={sampleBlog} updateBlog={mockUpdateBlog} />)
+  test('clicking the like button twice calls event handler twice', async () => {
+    const creatorUser = {
+      username: 'daniyal',
+      name: 'Muhammad Daniyal Haseeb',
+    }
+    const mockUpdateHandler = vi.fn()
 
-  const user = userEvent.setup()
-  const viewButton = screen.getByText('view')
-  await user.click(viewButton)
+    render(
+      <Blog
+        blog={blog}
+        currentUser={creatorUser}
+        updateBlog={mockUpdateHandler}
+      />
+    )
 
-  const likeButton = screen.getByText('like')
-  await user.click(likeButton)
-  await user.click(likeButton)
+    const user = userEvent.setup()
+    const likeButton = screen.getByRole('button', { name: 'like' })
+    await user.click(likeButton)
+    await user.click(likeButton)
 
-  expect(mockUpdateBlog.mock.calls).toHaveLength(2)
+    expect(mockUpdateHandler.mock.calls).toHaveLength(2)
+  })
 })

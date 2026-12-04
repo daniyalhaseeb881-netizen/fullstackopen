@@ -1,18 +1,8 @@
-import { useState } from 'react'
+import { Card, CardContent, Typography, Button, Box } from '@mui/material'
 
 const Blog = ({ blog, updateBlog, deleteBlog, currentUser }) => {
-  const [visible, setVisible] = useState(false)
-
-  const blogStyle = {
-    paddingTop: 10,
-    paddingLeft: 2,
-    border: 'solid',
-    borderWidth: 1,
-    marginBottom: 5,
-  }
-
-  const toggleVisibility = () => {
-    setVisible(!visible)
+  if (!blog) {
+    return null
   }
 
   const handleLike = () => {
@@ -32,32 +22,47 @@ const Blog = ({ blog, updateBlog, deleteBlog, currentUser }) => {
     }
   }
 
-  const showDelete = blog.user?.username === currentUser?.username
+  const showDelete =
+    currentUser && blog.user?.username === currentUser.username
 
   return (
-    <div style={blogStyle} className="blog">
-      <div>
-        {blog.title} {blog.author}{' '}
-        <button onClick={toggleVisibility}>
-          {visible ? 'hide' : 'view'}
-        </button>
-      </div>
-      {visible && (
-        <div>
-          <div>{blog.url}</div>
-          <div>
-            likes {blog.likes}{' '}
-            <button onClick={handleLike}>like</button>
-          </div>
-          <div>{blog.user?.name}</div>
-          {showDelete && (
-            <div>
-              <button onClick={handleDelete}>remove</button>
-            </div>
+    <Card sx={{ mt: 3, maxWidth: 600 }}>
+      <CardContent>
+        <Typography variant="h5" gutterBottom>
+          {blog.title} {blog.author}
+        </Typography>
+
+        <Typography variant="body1" sx={{ mb: 1 }}>
+          <a href={blog.url} target="_blank" rel="noreferrer">
+            {blog.url}
+          </a>
+        </Typography>
+
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, my: 1.5 }}>
+          <Typography variant="body1">likes {blog.likes}</Typography>
+          {currentUser && (
+            <Button variant="contained" size="small" onClick={handleLike}>
+              like
+            </Button>
           )}
-        </div>
-      )}
-    </div>
+        </Box>
+
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          added by {blog.user?.name}
+        </Typography>
+
+        {showDelete && (
+          <Button
+            variant="outlined"
+            color="error"
+            size="small"
+            onClick={handleDelete}
+          >
+            remove
+          </Button>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
